@@ -5,6 +5,7 @@ import '../main.dart';
 import '../providers/journal_provider.dart';
 import '../services/pdf_service.dart';
 import '../services/notification_service.dart';
+import '../providers/auth_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -35,6 +36,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Ayarlar', style: theme.textTheme.headlineLarge),
+              const SizedBox(height: 24),
+
+              // ─── Profil ───
+              _buildSectionTitle(context, '👤 Kullanıcı Profili'),
+              const SizedBox(height: 12),
+              Consumer<AuthProvider>(
+                builder: (context, auth, _) {
+                  final user = auth.currentUser;
+                  if (user == null) return const SizedBox.shrink();
+                  return _buildCard(
+                    context,
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
+                            child: const Icon(Icons.person, color: AppTheme.primaryColor),
+                          ),
+                          title: Text(user.fullName ?? user.username),
+                          subtitle: Text(user.email),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
+                          title: const Text('Oturumu Kapat', style: TextStyle(color: Colors.redAccent)),
+                          onTap: () async {
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Oturumu Kapat'),
+                                content: const Text('Çıkış yapmak istediğinize emin misiniz?'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+                                  TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Çıkış Yap', style: TextStyle(color: Colors.redAccent))),
+                                ],
+                              ),
+                            );
+                            if (confirm == true) {
+                              if (!mounted) return;
+                              await context.read<AuthProvider>().logout();
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 24),
 
               // ─── Tema ───

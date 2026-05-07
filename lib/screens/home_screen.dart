@@ -4,6 +4,7 @@ import '../app_theme.dart';
 import '../providers/journal_provider.dart';
 import '../widgets/entry_card.dart';
 import '../widgets/stat_card.dart';
+import '../providers/auth_provider.dart';
 import 'add_entry_screen.dart';
 import 'entry_detail_screen.dart';
 
@@ -56,7 +57,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Merhaba 👋', style: theme.textTheme.bodyLarge),
+                                Consumer<AuthProvider>(
+                                  builder: (context, auth, _) {
+                                    final name = auth.currentUser?.fullName?.split(' ').first ?? 'Misafir';
+                                    return Text('Merhaba $name 👋', style: theme.textTheme.bodyLarge);
+                                  },
+                                ),
                                 const SizedBox(height: 4),
                                 Text('MoodJournal', style: theme.textTheme.headlineLarge),
                               ],

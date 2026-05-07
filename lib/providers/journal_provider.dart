@@ -149,12 +149,15 @@ class JournalProvider with ChangeNotifier {
 
   // ─── Son N Günün Entry'leri ───
   List<JournalEntry> getRecentEntries(int days) {
+    if (_entries.isEmpty) return [];
     final cutoff = DateTime.now().subtract(Duration(days: days));
+    // Liste tarih sırasına göre (DESC) olduğu için takeWhile kullanılabilir
     return _entries.where((e) => e.date.isAfter(cutoff)).toList();
   }
 
   // ─── Bugünün Entry'si Var Mı? ───
   bool get hasTodayEntry {
+    if (_entries.isEmpty) return false;
     final now = DateTime.now();
     return _entries.any((e) =>
         e.date.year == now.year &&
@@ -213,20 +216,27 @@ class JournalProvider with ChangeNotifier {
   }
 
   /// Streak hesapla (üst üste kaç gün kayıt yapılmış)
+  /// O(n) performansıyla optimize edildi.
   int get currentStreak {
     if (_entries.isEmpty) return 0;
+
+    // Tüm tarihleri bir Set'e alarak O(1) erişim sağlıyoruz
+    final entryDates = _entries.map((e) => 
+      "${e.date.year}-${e.date.month}-${e.date.day}"
+    ).toSet();
 
     int streak = 0;
     final now = DateTime.now();
     DateTime checkDate = DateTime(now.year, now.month, now.day);
 
-    for (int i = 0; i < 365; i++) {
-      final hasEntry = _entries.any((e) =>
-          e.date.year == checkDate.year &&
-          e.date.month == checkDate.month &&
-          e.date.day == checkDate.day);
+    // Eğer bugün kayıt yoksa, dünden itibaren kontrol etmeye başla
+    if (!entryDates.contains("${checkDate.year}-${checkDate.month}-${checkDate.day}")) {
+      checkDate = checkDate.subtract(const Duration(days: 1));
+    }
 
-      if (hasEntry) {
+    for (int i = 0; i < 365; i++) {
+      final dateKey = "${checkDate.year}-${checkDate.month}-${checkDate.day}";
+      if (entryDates.contains(dateKey)) {
         streak++;
         checkDate = checkDate.subtract(const Duration(days: 1));
       } else {

@@ -7,7 +7,9 @@ import 'providers/journal_provider.dart';
 import 'providers/coping_provider.dart';
 import 'providers/suggestion_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/auth_provider.dart';
 import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/analytics_screen.dart';
 import 'screens/coping_screen.dart';
@@ -50,6 +52,7 @@ class _MoodJournalAppState extends State<MoodJournalApp> {
         ChangeNotifierProvider(create: (_) => CopingProvider()..loadStrategies()),
         ChangeNotifierProvider(create: (_) => SuggestionProvider()..initialize()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()..loadNotifications()),
+        ChangeNotifierProvider(create: (_) => AuthProvider()..checkAuthStatus()),
       ],
       child: ValueListenableBuilder<ThemeMode>(
         valueListenable: MoodJournalApp.themeNotifier,
@@ -60,7 +63,16 @@ class _MoodJournalAppState extends State<MoodJournalApp> {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeMode,
-            home: const MainNavigation(),
+            home: Consumer<AuthProvider>(
+              builder: (context, auth, _) {
+                if (auth.isLoading) {
+                  return const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return auth.isAuthenticated ? const MainNavigation() : const LoginScreen();
+              },
+            ),
           );
         },
       ),

@@ -6,6 +6,7 @@ import '../models/journal_entry.dart';
 import '../models/coping_strategy.dart';
 import '../models/ai_suggestion.dart';
 import '../models/motivation_message.dart';
+import '../models/user_model.dart';
 
 /// Mood Journal uygulamasının merkezi veritabanı yönetim sınıfı.
 ///
@@ -24,7 +25,7 @@ class DatabaseHelper {
   static const String _dbName = 'mood_journal.db';
 
   /// Veritabanı şema versiyonu. Migration'larda artırılır.
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
 
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal();
@@ -84,6 +85,7 @@ class DatabaseHelper {
     await _createAiSuggestionsTable(db);
     await _createMotivationMessagesTable(db);
     await _createNotificationHistoryTable(db);
+    await _createUsersTable(db);
 
     // ── Başlangıç verileri (seed data) ──
     await _seedDefaultStrategies(db);
@@ -98,13 +100,9 @@ class DatabaseHelper {
   /// Şu an v1 olduğu için boş. Gelecek migration'lar buraya eklenecek.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     debugPrint('📦 DB Migration: v$oldVersion → v$newVersion');
-    if (oldVersion < 3) {
-      // Versiyon 3'e geçerken journal_entry_id sütununu ekle
-      try {
-        await db.execute('ALTER TABLE notification_history ADD COLUMN journal_entry_id INTEGER');
-      } catch (e) {
-        debugPrint('⚠️ Migration uyarısı: Sütun zaten var olabilir.');
-      }
+    if (oldVersion < 4) {
+      // Versiyon 4'e geçerken users tablosunu ekle
+      await _createUsersTable(db);
     }
   }
 
@@ -736,6 +734,19 @@ class DatabaseHelper {
     ''');
   }
 
+  Future<void> _createUsersTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        email TEXT NOT NULL UNIQUE,
+        password TEXT NOT NULL,
+        full_name TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+      )
+    ''');
+  }
+
   // ═══════════════════════════════════════════════════════════════
   // NOTIFICATION HISTORY — CRUD İşlemleri
   // ═══════════════════════════════════════════════════════════════
@@ -809,6 +820,52 @@ class DatabaseHelper {
     } catch (e) {
       debugPrint('❌ Veritabanı sağlık kontrolü başarısız: $e');
       return false;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // USERS — CRUD İşlemleri
+  // ═══════════════════════════════════════════════════════════════
+
+  Future<int> insertUser(UserModel user) async {
+    try {
+      final db = await database;
+      return await db.insert('users', user.toMap());
+    } catch (e) {
+      debugPrint('❌ Kullanıcı kaydetme hatası: $e');
+      rethrow;
+    }
+  }
+
+  Future<UserModel?> getUserByEmail(String email) async {
+    try {
+      final db = await database;
+      final maps = await db.query(
+        'users',
+        where: 'email = ?',
+        whereArgs: [email],
+      );
+      if (maps.isEmpty) return null;
+      return UserModel.fromMap(maps.first);
+    } catch (e) {
+      debugPrint('❌ Kullanıcı getirme hatası: $e');
+      return null;
+    }
+  }
+
+  Future<UserModel?> getUserById(int id) async {
+    try {
+      final db = await database;
+      final maps = await db.query(
+        'users',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (maps.isEmpty) return null;
+      return UserModel.fromMap(maps.first);
+    } catch (e) {
+      debugPrint('❌ Kullanıcı getirme hatası: $e');
+      return null;
     }
   }
 }
